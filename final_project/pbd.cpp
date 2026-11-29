@@ -23,6 +23,7 @@ void PBDSolver::step(float dt) {
 
 		// Fix overlaps caused by prediction
 		contacts.clear();
+		solveDistanceConstraints();
 		solveParticleCollisions();
 		solveGroundCollisions();
 		solveTriangleCollisions();
@@ -271,5 +272,33 @@ void PBDSolver::updateRotation(float subDt) {
 			glm::vec3 axis = p.angularVelocity / spinRate;
 			p.orientation = glm::normalize(glm::angleAxis(spinRate * subDt, axis) * p.orientation);
 		}
+	}
+}
+
+void PBDSolver::addDistanceConstraint(size_t p1, size_t p2) {
+	float length = glm::length(particles[p1].pos - particles[p2].pos);
+	distanceConstraints.push_back({ p1, p2, length });
+}
+
+void PBDSolver::solveDistanceConstraints() {
+	for (size_t c = 0; c < distanceConstraints.size(); c++) {
+		const DistanceConstraint& con = distanceConstraints[c];
+		Particle& a = particles[con.p1];
+		Particle& b = particles[con.p2];
+
+		float invMassSum = a.invMass + b.invMass;
+		if (invMassSum == 0.0f) continue; // both particles pinned
+
+		glm::vec3 delta = a.pos - b.pos;
+		float dist = glm::length(delta);
+		if (dist < 1e-6f) continue;
+
+		// Positive error = stretched, negative = compressed
+		float error = dist - con.restLength;
+		glm::vec3 dir = delta / dist;
+
+		// Move particles toward correct length
+		a.pos -= dir * error * (a.invMass / invMassSum);
+		b.pos += dir * error * (b.invMass / invMassSum);
 	}
 }

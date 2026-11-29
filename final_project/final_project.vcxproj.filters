@@ -105,6 +105,9 @@
     <Text Include="Backstop.txt">
       <Filter>Resource Files</Filter>
     </Text>
+    <Text Include="Rod.txt">
+      <Filter>Resource Files</Filter>
+    </Text>
   </ItemGroup>
   <ItemGroup>
     <Image Include="grassNorm.bmp">

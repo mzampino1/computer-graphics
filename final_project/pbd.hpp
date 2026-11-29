@@ -20,6 +20,12 @@ struct Triangle {
 	float boundRadius;
 };
 
+// Keeps two particles a fixed distance apart
+struct DistanceConstraint {
+	size_t p1, p2;
+	float restLength;
+};
+
 class PBDSolver {
 public:
 	std::vector<Particle> particles;
@@ -42,13 +48,18 @@ public:
 
 	std::vector<Triangle> triangles;
 
+	std::vector<DistanceConstraint> distanceConstraints;
+
 	// Load a mesh's triangles from a .txt file
 	bool addTriangleMesh(const std::string& path, const glm::mat4& model);
+	void addDistanceConstraint(size_t p1, size_t p2);
 	void step(float dt);
+
 private:
 	void solveParticleCollisions();
 	void solveTriangleCollisions();
 	void solveGroundCollisions();
+	void solveDistanceConstraints();
 	// Ground state for the current substep, interpolated between
 	// the previous frame and the current frame
 	glm::vec3 substepGroundPoint, substepGroundNormal;

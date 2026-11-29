@@ -39,6 +39,21 @@ struct TrackPiece {
 	glm::mat4 offset = glm::mat4(1.0f); // where the mesh sits relative to the piece's start
 };
 
+// Model matrix that transforms the Rod mesh
+glm::mat4 rodModel(const glm::vec3& from, const glm::vec3& to, float radius) {
+	glm::vec3 dir = to - from;
+	float length = glm::length(dir);
+	glm::vec3 y = dir / length;
+	glm::vec3 x = glm::normalize(glm::cross(std::abs(y.y) < 0.99f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0), y));
+	glm::vec3 z = glm::cross(x, y);
+	glm::mat4 m(1.0f);
+	m[0] = glm::vec4(x * radius, 0.0f);   // rod's width
+	m[1] = glm::vec4(y * length, 0.0f);   // rod's length
+	m[2] = glm::vec4(z * radius, 0.0f);
+	m[3] = glm::vec4(from, 1.0f);         // starts at 'from'
+	return m;
+}
+
 int main(int argc, char** argv)
 {
 	//Window is created dynamically, so we use a window pointer
@@ -118,6 +133,8 @@ int main(int argc, char** argv)
 		Mesh curveRMesh("CurveR.txt", texturePaths2);
 		Mesh funnelMesh("Funnel.txt", texturePaths2);
 		Mesh backstopMesh("Backstop.txt", texturePaths2);
+		Mesh rodMesh("Rod.txt", texturePaths2);
+		Mesh bobMesh("Sphere.txt", texturePaths2);
 
 		glm::mat4 floorModel = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -2.0f, 0.0f));
 		std::vector<RenderObject> scene = {
@@ -146,8 +163,10 @@ int main(int argc, char** argv)
 		PBDSolver solver;
 
 		// Place pieces end to end, each starting where the previous one ended
+		std::vector<glm::mat4> pieceStarts;
 		glm::mat4 cursor = glm::translate(glm::mat4(1.0f), glm::vec3(-7.0f, 6.25f, 5.0f));
 		for (size_t i = 0; i < course.size(); i++) {
+			pieceStarts.push_back(cursor);
 			glm::mat4 model = cursor * course[i].offset;
 			scene.push_back({ course[i].mesh, model });
 			solver.addTriangleMesh(course[i].file, model);
@@ -167,7 +186,7 @@ int main(int argc, char** argv)
 		marble.radius = 0.2f;
 		marble.invMass = 1.0f;
 
-		const int numMarbles = 12;
+		const size_t numMarbles = 12;
 		for (int i = 0; i < numMarbles; i++) {
 			float angle = i * 2.4f; // spreads marbles around the funnel
 			float radius = 0.35f * std::sqrt((float)i);
@@ -176,6 +195,31 @@ int main(int argc, char** argv)
 				5.0f + radius * std::sin(angle));
 			solver.particles.push_back(marble);
 		}
+
+		// Pendulum over a straight piece
+		const glm::mat4& site = pieceStarts[3];
+		const float rodLength = 2.0f;
+		constexpr float startAngle = glm::radians(100.0f);
+
+		Particle pivot;
+		pivot.pos = pivot.prevPos = glm::vec3(site * glm::vec4(1.0f, 0.32f + rodLength, 0.0f, 1.0f));
+		pivot.velocity = glm::vec3(0.0f);
+		pivot.radius = 0.05f;
+		pivot.invMass = 0.0f;
+		size_t pendulumPivot = solver.particles.size();
+		solver.particles.push_back(pivot);
+
+		Particle bob;
+		glm::vec3 bobLocal = glm::vec3(1.0f + rodLength * std::sin(startAngle),
+			0.32f + rodLength - rodLength * std::cos(startAngle), 0.0f);
+		bob.pos = bob.prevPos = glm::vec3(site * glm::vec4(bobLocal, 1.0f));
+		bob.velocity = glm::vec3(0.0f);
+		bob.radius = 0.25f;
+		bob.invMass = 0.05f;
+		size_t pendulumBob = solver.particles.size();
+		solver.particles.push_back(bob);
+
+		solver.addDistanceConstraint(pendulumPivot, pendulumBob);
 
 		std::vector<Particle> initialParticles = solver.particles; // snapshot for reset
 
@@ -263,13 +307,19 @@ int main(int argc, char** argv)
 
 			// Add spheres to the scene for particles
 			std::vector<RenderObject> frameScene = scene;
-			for (size_t i = 0; i < solver.particles.size(); i++) {
+			for (size_t i = 0; i < numMarbles; i++) {
 				const Particle& p = solver.particles[i];
 				glm::mat4 model = glm::translate(glm::mat4(1.0f), p.pos);
 				model = model * glm::mat4_cast(p.orientation);
 				model = glm::scale(model, glm::vec3(p.radius));
 				frameScene.push_back({ marbleMeshes[i % marbleMeshes.size()], model, 1.0f });
 			}
+			// Pendulum
+			const Particle& pivotP = solver.particles[pendulumPivot];
+			const Particle& bobP = solver.particles[pendulumBob];
+			frameScene.push_back({ &bobMesh,
+				glm::scale(glm::translate(glm::mat4(1.0f), bobP.pos), glm::vec3(bobP.radius)) });
+			frameScene.push_back({ &rodMesh, rodModel(bobP.pos, pivotP.pos, 0.03f) });
 
 			SDL_GetMouseState(&mouseX, &mouseY);
 			//std::cout << "mouse coords: " << mouseX << ' ' << mouseY << '\n';
