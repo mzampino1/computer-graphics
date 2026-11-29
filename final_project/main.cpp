@@ -13,6 +13,7 @@
 #include <cmath>
 #include <SDL3/SDL.h>
 #include <fstream>
+#include <random>
 #ifdef __APPLE__
 #include <OpenGL/gl3.h>
 #else
@@ -186,6 +187,9 @@ int main(int argc, char** argv)
 		marble.radius = 0.2f;
 		marble.invMass = 1.0f;
 
+		std::mt19937 rng(std::random_device{}());
+		std::uniform_real_distribution<float> randomNudge(-0.1f, 0.1f);
+		// Marble spawn loop
 		const size_t numMarbles = 12;
 		for (int i = 0; i < numMarbles; i++) {
 			float angle = i * 2.4f; // spreads marbles around the funnel
@@ -193,6 +197,7 @@ int main(int argc, char** argv)
 			marble.pos = marble.prevPos = glm::vec3(-5.6f + radius * std::cos(angle),
 				6.6f + i * 0.25f,
 				5.0f + radius * std::sin(angle));
+			marble.velocity = glm::vec3(randomNudge(rng), 0.0f, randomNudge(rng));
 			solver.particles.push_back(marble);
 		}
 
@@ -347,6 +352,10 @@ int main(int argc, char** argv)
 					{
 						// Reset particles
 						solver.particles = initialParticles;
+						// New random nudges
+						for (size_t i = 0; i < numMarbles; i++) {
+							solver.particles[i].velocity = glm::vec3(randomNudge(rng), 0.0f, randomNudge(rng));
+						}
 						break;
 					}
 					case SDLK_T:
