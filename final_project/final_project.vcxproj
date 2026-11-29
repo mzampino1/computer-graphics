@@ -24,6 +24,7 @@
     <ClCompile Include="glew.c" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="mesh.cpp" />
+    <ClCompile Include="obstacles.cpp" />
     <ClCompile Include="pbd.cpp" />
     <ClCompile Include="shader.cpp" />
   </ItemGroup>
@@ -39,16 +40,20 @@
     <ClInclude Include="cubemap.hpp" />
     <ClInclude Include="framebuffer.hpp" />
     <ClInclude Include="mesh.hpp" />
+    <ClInclude Include="obstacles.hpp" />
     <ClInclude Include="pbd.hpp" />
+    <ClInclude Include="render_object.hpp" />
     <ClInclude Include="shader.hpp" />
     <ClInclude Include="ubo.hpp" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="Backstop.txt" />
+    <Text Include="Box.txt" />
     <Text Include="CurveL.txt" />
     <Text Include="CurveR.txt" />
     <Text Include="Drop.txt" />
     <Text Include="Floor.txt" />
+    <Text Include="Fork.txt" />
     <Text Include="Funnel.txt" />
     <Text Include="Rod.txt" />
     <Text Include="Screen.txt" />

@@ -12,6 +12,7 @@ struct Particle {
 	float radius, invMass;
 	glm::quat orientation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f); // current rotation
 	glm::vec3 angularVelocity = glm::vec3(0.0f);
+	int group = 0; // Same group = same obstacle
 };
 
 struct Triangle {
@@ -24,6 +25,12 @@ struct Triangle {
 struct DistanceConstraint {
 	size_t p1, p2;
 	float restLength;
+};
+
+// Triangle whose corners are particles
+struct DynamicTriangle {
+	size_t p1, p2, p3; // particle indices
+	int group; // obstacle it belongs to
 };
 
 class PBDSolver {
@@ -45,10 +52,12 @@ public:
 	float groundRestitution = 0.3f;   // marble, ground
 
 	float rollingResistance = 0.05f; // fraction of speed lost per second
+	float obstacleDamping = 1.0f; // how quickly moving obstacle parts settle
 
 	std::vector<Triangle> triangles;
 
 	std::vector<DistanceConstraint> distanceConstraints;
+	std::vector<DynamicTriangle> dynamicTriangles;
 
 	// Load a mesh's triangles from a .txt file
 	bool addTriangleMesh(const std::string& path, const glm::mat4& model);
@@ -60,6 +69,7 @@ private:
 	void solveTriangleCollisions();
 	void solveGroundCollisions();
 	void solveDistanceConstraints();
+	void solveDynamicTriangleCollisions();
 	// Ground state for the current substep, interpolated between
 	// the previous frame and the current frame
 	glm::vec3 substepGroundPoint, substepGroundNormal;

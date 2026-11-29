@@ -4,6 +4,8 @@
 #include "ubo.hpp"
 #include "pbd.hpp"
 #include "cubemap.hpp"
+#include "render_object.hpp"
+#include "obstacles.hpp"
 
 #include <iostream>
 #include <vector>
@@ -27,33 +29,14 @@
 constexpr int RESX = 1920;
 constexpr int RESY = 1080;
 
-struct RenderObject {
-	Mesh* mesh;
-	glm::mat4 model;
-	float reflectivity = 0.0f;
-};
-
 struct TrackPiece {
 	Mesh* mesh;
 	std::string file;
-	glm::mat4 end;   // transform from this piece's start to its end (OpenGL coords)
+	glm::mat4 end; // transform from this piece's start to its end (OpenGL coords)
 	glm::mat4 offset = glm::mat4(1.0f); // where the mesh sits relative to the piece's start
+	float width = 1.2f; // outer width, used to size the backstop in front of it
+	float wallHeight = 0.3f; // used to size the backstop in front of it
 };
-
-// Model matrix that transforms the Rod mesh
-glm::mat4 rodModel(const glm::vec3& from, const glm::vec3& to, float radius) {
-	glm::vec3 dir = to - from;
-	float length = glm::length(dir);
-	glm::vec3 y = dir / length;
-	glm::vec3 x = glm::normalize(glm::cross(std::abs(y.y) < 0.99f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0), y));
-	glm::vec3 z = glm::cross(x, y);
-	glm::mat4 m(1.0f);
-	m[0] = glm::vec4(x * radius, 0.0f);   // rod's width
-	m[1] = glm::vec4(y * length, 0.0f);   // rod's length
-	m[2] = glm::vec4(z * radius, 0.0f);
-	m[3] = glm::vec4(from, 1.0f);         // starts at 'from'
-	return m;
-}
 
 int main(int argc, char** argv)
 {
@@ -136,6 +119,8 @@ int main(int argc, char** argv)
 		Mesh backstopMesh("Backstop.txt", texturePaths2);
 		Mesh rodMesh("Rod.txt", texturePaths2);
 		Mesh bobMesh("Sphere.txt", texturePaths2);
+		Mesh forkMesh("Fork.txt", texturePaths2);
+		Mesh boxMesh("Box.txt", texturePaths2);
 
 		glm::mat4 floorModel = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -2.0f, 0.0f));
 		std::vector<RenderObject> scene = {
@@ -151,9 +136,14 @@ int main(int argc, char** argv)
 		TrackPiece funnel{ &funnelMesh, "Funnel.txt",
 			glm::translate(glm::mat4(1.0f), glm::vec3(1.0f, -2.25f, 0.0f)),    // end: next piece starts under the spout
 			glm::translate(glm::mat4(1.0f), glm::vec3(1.4f, -1.75f, 0.0f)) };  // offset: funnel ahead and below
+		TrackPiece fork{ &forkMesh, "Fork.txt",
+			glm::translate(glm::mat4(1.0f), glm::vec3(2.6f, -0.9f, 0.0f)),   // end: lane floor at the far end (offset + slope)
+			glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -0.3f, 0.0f)) };  // offset: sit lower under the spout
+		fork.width = 2.4f;
+		fork.wallHeight = 0.6f;
 
 		std::vector<TrackPiece> course = {
-			funnel,
+			funnel, fork, funnel,
 			drop, drop, straight, curveL,
 			drop, straight, curveL,
 			drop, straight, curveR,
@@ -165,7 +155,7 @@ int main(int argc, char** argv)
 
 		// Place pieces end to end, each starting where the previous one ended
 		std::vector<glm::mat4> pieceStarts;
-		glm::mat4 cursor = glm::translate(glm::mat4(1.0f), glm::vec3(-7.0f, 6.25f, 5.0f));
+		glm::mat4 cursor = glm::translate(glm::mat4(1.0f), glm::vec3(-10.6f, 9.4f, 5.0f));
 		for (size_t i = 0; i < course.size(); i++) {
 			pieceStarts.push_back(cursor);
 			glm::mat4 model = cursor * course[i].offset;
@@ -174,15 +164,16 @@ int main(int argc, char** argv)
 			cursor = cursor * course[i].end;
 
 			// Close the open start of the piece after a funnel
-			if (course[i].mesh == &funnelMesh) {
-				scene.push_back({ &backstopMesh, cursor });
-				solver.addTriangleMesh("Backstop.txt", cursor);
+			if (course[i].mesh == &funnelMesh && i + 1 < course.size()) {
+				glm::mat4 backstopModel = cursor * course[i + 1].offset *
+					glm::scale(glm::mat4(1.0f), glm::vec3(1.0f, course[i + 1].wallHeight / 0.3f, course[i + 1].width / 1.2f));
+				scene.push_back({ &backstopMesh, backstopModel });
+				solver.addTriangleMesh("Backstop.txt", backstopModel);
 			}
 		}
 
 		// Set up PBD
 		Particle marble;
-		marble.pos = marble.prevPos = glm::vec3(-3.5f, 1.5f, -0.2f);
 		marble.velocity = glm::vec3(0.0f);
 		marble.radius = 0.2f;
 		marble.invMass = 1.0f;
@@ -197,37 +188,17 @@ int main(int argc, char** argv)
 			size_t layer = i / perRing;
 			size_t slot = i % perRing;
 			float angle = (slot + 0.5f * (layer % 2)) * 6.2832f / perRing;
-			marble.pos = marble.prevPos = glm::vec3(-5.6f + ringRadius * std::cos(angle),
-				6.6f + layer * 0.5f,
+			marble.pos = marble.prevPos = glm::vec3(-9.2f + ringRadius * std::cos(angle),
+				9.75f + layer * 0.5f,
 				5.0f + ringRadius * std::sin(angle));
 			marble.velocity = glm::vec3(randomNudge(rng), 0.0f, randomNudge(rng));
 			solver.particles.push_back(marble);
 		}
 
-		// Pendulum over a straight piece
-		const glm::mat4& site = pieceStarts[3];
-		const float rodLength = 2.0f;
-		constexpr float startAngle = glm::radians(100.0f);
-
-		Particle pivot;
-		pivot.pos = pivot.prevPos = glm::vec3(site * glm::vec4(1.0f, 0.32f + rodLength, 0.0f, 1.0f));
-		pivot.velocity = glm::vec3(0.0f);
-		pivot.radius = 0.05f;
-		pivot.invMass = 0.0f;
-		size_t pendulumPivot = solver.particles.size();
-		solver.particles.push_back(pivot);
-
-		Particle bob;
-		glm::vec3 bobLocal = glm::vec3(1.0f + rodLength * std::sin(startAngle),
-			0.32f + rodLength - rodLength * std::cos(startAngle), 0.0f);
-		bob.pos = bob.prevPos = glm::vec3(site * glm::vec4(bobLocal, 1.0f));
-		bob.velocity = glm::vec3(0.0f);
-		bob.radius = 0.25f;
-		bob.invMass = 0.005f;
-		size_t pendulumBob = solver.particles.size();
-		solver.particles.push_back(bob);
-
-		solver.addDistanceConstraint(pendulumPivot, pendulumBob);
+		// Obstacles
+		// index = position of track piece in course
+		Pendulum pendulum(solver, pieceStarts[5], 2.0f, glm::radians(100.0f));
+		Seesaw seesaw(solver, pieceStarts[1] * fork.offset, 1);
 
 		std::vector<Particle> initialParticles = solver.particles; // snapshot for reset
 
@@ -239,12 +210,12 @@ int main(int argc, char** argv)
 		Shader lighting("light.vert", "light.frag", texture_names);
 		Cubemap skybox({ "skybox/px.bmp", "skybox/nx.bmp", "skybox/py.bmp",
 				 "skybox/ny.bmp", "skybox/pz.bmp", "skybox/nz.bmp" });
-		glm::vec3 cameraPos = glm::vec3(3.95f, 10.3f, 10.9f);
+		glm::vec3 cameraPos = glm::vec3(14.0f, 13.0f, 11.0f);
 
 		// Construct view and projection matrices
 		glm::mat4 view = glm::lookAt(
 			cameraPos,   // Position
-			glm::vec3(-2.0f, 0.5f, -1.0f),    // Looking at this point
+			glm::vec3(-2.0f, 3.0f, -1.0f),    // Looking at this point
 			glm::vec3(0.0f, 1.0f, 0.0f)     // Up vector
 		);
 		glm::mat4 projection = glm::perspective(
@@ -256,16 +227,16 @@ int main(int argc, char** argv)
 
 		// Construct light matrices based on skybox's sun
 		glm::vec3 lightDir = glm::vec3(0.44f, -0.4f, -0.8f);
-		glm::vec3 lightTarget = glm::vec3(-2.0f, 3.0f, -1.0f);
+		glm::vec3 lightTarget = glm::vec3(-1.0f, 4.5f, -0.5f);
 		glm::mat4 lightView = glm::lookAt(
 			lightTarget - 20.0f * lightDir,
 			lightTarget,
 			glm::vec3(0.0f, 1.0f, 0.0f)
 		);
 		glm::mat4 lightOrtho = glm::ortho(
-			-9.0f, 9.5f,     // left, right
-			-8.75f, 8.5f,    // bottom, top
-			8.5f, 56.0f      // near, far
+			-12.5f, 13.0f,     // left, right
+			-10.5f, 11.0f,    // bottom, top
+			6.5f, 66.0f      // near, far
 		);
 
 		// Set up uniform buffer objects (UBOs)
@@ -287,12 +258,12 @@ int main(int argc, char** argv)
 		if (!geometry.canDrawTo(gBuffer)) {
 			throw std::runtime_error("Geometry shader outputs don't match the gBuffer");
 		}
-		Framebuffer sBuffer{ 1, 1024, 1024 };
+		Framebuffer sBuffer{ 1, 2048, 2048 };
 		if (!shadow.canDrawTo(sBuffer)) {
 			throw std::runtime_error("Shadow shader outputs don't match the sBuffer");
 		}
 
-		const float PHYSICS_DT = 1.0f / 60.0f;
+		const float PHYSICS_DT = 1.0f / 120.0f;
 		float accumulator = 0.0f;
 		Uint64 lastTime = SDL_GetTicksNS();
 
@@ -322,12 +293,8 @@ int main(int argc, char** argv)
 				model = glm::scale(model, glm::vec3(p.radius));
 				frameScene.push_back({ marbleMeshes[i % marbleMeshes.size()], model, 1.0f });
 			}
-			// Pendulum
-			const Particle& pivotP = solver.particles[pendulumPivot];
-			const Particle& bobP = solver.particles[pendulumBob];
-			frameScene.push_back({ &bobMesh,
-				glm::scale(glm::translate(glm::mat4(1.0f), bobP.pos), glm::vec3(bobP.radius)) });
-			frameScene.push_back({ &rodMesh, rodModel(bobP.pos, pivotP.pos, 0.03f) });
+			pendulum.draw(solver, frameScene, &rodMesh, &bobMesh);
+			seesaw.draw(solver, frameScene, &boxMesh);
 
 			SDL_GetMouseState(&mouseX, &mouseY);
 			//std::cout << "mouse coords: " << mouseX << ' ' << mouseY << '\n';

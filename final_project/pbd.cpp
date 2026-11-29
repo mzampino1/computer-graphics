@@ -27,12 +27,19 @@ void PBDSolver::step(float dt) {
 		solveParticleCollisions();
 		solveGroundCollisions();
 		solveTriangleCollisions();
+		solveDynamicTriangleCollisions();
+
+		// Several passes so rods and hinges fully recover from collision pushes
+		for (int k = 0; k < 4; k++) {
+			solveDistanceConstraints();
+		}
 
 		// Update velocity based on how far each particle moved
 		for (size_t i = 0; i < particles.size(); i++) {
 			Particle& p = particles[i];
 			if (p.invMass == 0.0f) continue;
 			p.velocity = (p.pos - p.prevPos) / subDt;
+			if (p.group != 0) p.velocity *= 1.0f - obstacleDamping * subDt;   // pivot friction
 		}
 
 		applyRestitution(subDt);
@@ -97,6 +104,7 @@ void PBDSolver::applyRestitution(float subDt) {
 
 		if (con.staticCollision) {
 			Particle& p = particles[con.particle1];
+			if (p.group != 0) continue;   // obstacle parts land without bouncing
 			float vnNow = glm::dot(p.velocity, con.normal);
 			float vnTarget = -groundRestitution * con.vnBefore;
 			p.velocity += con.normal * (vnTarget - vnNow);
@@ -239,6 +247,61 @@ void PBDSolver::solveTriangleCollisions() {
 			}
 		}
 	}	
+}
+
+// Weights (u, v, w) of point p on triangle abc: p = u*a + v*b + w*c, with u + v + w = 1
+static glm::vec3 barycentric(const glm::vec3& p, const glm::vec3& a, const glm::vec3& b, const glm::vec3& c) {
+	glm::vec3 v0 = b - a, v1 = c - a, v2 = p - a;
+	float d00 = glm::dot(v0, v0), d01 = glm::dot(v0, v1), d11 = glm::dot(v1, v1);
+	float d20 = glm::dot(v2, v0), d21 = glm::dot(v2, v1);
+	float denom = d00 * d11 - d01 * d01;
+	float v = (d11 * d20 - d01 * d21) / denom;
+	float w = (d00 * d21 - d01 * d20) / denom;
+	return glm::vec3(1.0f - v - w, v, w);
+}
+
+void PBDSolver::solveDynamicTriangleCollisions() {
+	for (size_t t = 0; t < dynamicTriangles.size(); t++) {
+		const DynamicTriangle& tri = dynamicTriangles[t];
+		Particle& a = particles[tri.p1];
+		Particle& b = particles[tri.p2];
+		Particle& c = particles[tri.p3];
+
+		for (size_t i = 0; i < particles.size(); i++) {
+			Particle& m = particles[i];
+			if (m.invMass == 0.0f || m.group == tri.group) continue; // pinned, or part of this obstacle
+
+			glm::vec3 closest = closestPointOnTriangle(m.pos, a.pos, b.pos, c.pos);
+			glm::vec3 delta = m.pos - closest;
+			float dist = glm::length(delta);
+			if (dist >= m.radius) continue; // not touching
+
+			glm::vec3 n = (dist > 1e-6f) ? delta / dist
+				: glm::normalize(glm::cross(b.pos - a.pos, c.pos - a.pos));
+
+			// Split the push between the particle and the triangle's corners,
+			// weighted by how close the contact is to each corner
+			glm::vec3 bary = barycentric(closest, a.pos, b.pos, c.pos);
+			float triInvMass = bary.x * bary.x * a.invMass + bary.y * bary.y * b.invMass + bary.z * bary.z * c.invMass;
+			float invMassSum = m.invMass + triInvMass;
+			if (invMassSum == 0.0f) continue;
+
+			// Record contact so the marble rolls on it (bounce only applied to the marble)
+			Contact con;
+			con.particle1 = i;
+			con.particle2 = 0;
+			con.staticCollision = true;
+			con.normal = n;
+			con.vnBefore = glm::dot(m.velocity, n);
+			contacts.push_back(con);
+
+			float lambda = (m.radius - dist) / invMassSum;
+			m.pos += n * lambda * m.invMass;
+			a.pos -= n * lambda * bary.x * a.invMass;
+			b.pos -= n * lambda * bary.y * b.invMass;
+			c.pos -= n * lambda * bary.z * c.invMass;
+		}
+	}
 }
 
 void PBDSolver::updateRotation(float subDt) {

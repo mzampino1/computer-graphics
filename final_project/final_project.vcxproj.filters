@@ -36,6 +36,9 @@
     <ClCompile Include="cubemap.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="obstacles.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="geo.vert">
@@ -76,6 +79,12 @@
     <ClInclude Include="cubemap.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="render_object.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="obstacles.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Text Include="Screen.txt">
@@ -106,6 +115,12 @@
       <Filter>Resource Files</Filter>
     </Text>
     <Text Include="Rod.txt">
+      <Filter>Resource Files</Filter>
+    </Text>
+    <Text Include="Fork.txt">
+      <Filter>Resource Files</Filter>
+    </Text>
+    <Text Include="Box.txt">
       <Filter>Resource Files</Filter>
     </Text>
   </ItemGroup>
