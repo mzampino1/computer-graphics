@@ -190,13 +190,16 @@ int main(int argc, char** argv)
 		std::mt19937 rng(std::random_device{}());
 		std::uniform_real_distribution<float> randomNudge(-0.1f, 0.1f);
 		// Marble spawn loop
-		const size_t numMarbles = 12;
+		const size_t numMarbles = 24;
+		const size_t perRing = 12;
+		const float ringRadius = 1.1f;
 		for (int i = 0; i < numMarbles; i++) {
-			float angle = i * 2.4f; // spreads marbles around the funnel
-			float radius = 0.35f * std::sqrt((float)i);
-			marble.pos = marble.prevPos = glm::vec3(-5.6f + radius * std::cos(angle),
-				6.6f + i * 0.25f,
-				5.0f + radius * std::sin(angle));
+			size_t layer = i / perRing;
+			size_t slot = i % perRing;
+			float angle = (slot + 0.5f * (layer % 2)) * 6.2832f / perRing;
+			marble.pos = marble.prevPos = glm::vec3(-5.6f + ringRadius * std::cos(angle),
+				6.6f + layer * 0.5f,
+				5.0f + ringRadius * std::sin(angle));
 			marble.velocity = glm::vec3(randomNudge(rng), 0.0f, randomNudge(rng));
 			solver.particles.push_back(marble);
 		}
@@ -220,7 +223,7 @@ int main(int argc, char** argv)
 		bob.pos = bob.prevPos = glm::vec3(site * glm::vec4(bobLocal, 1.0f));
 		bob.velocity = glm::vec3(0.0f);
 		bob.radius = 0.25f;
-		bob.invMass = 0.05f;
+		bob.invMass = 0.005f;
 		size_t pendulumBob = solver.particles.size();
 		solver.particles.push_back(bob);
 
