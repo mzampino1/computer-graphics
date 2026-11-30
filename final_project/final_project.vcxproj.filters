@@ -123,6 +123,9 @@
     <Text Include="Box.txt">
       <Filter>Resource Files</Filter>
     </Text>
+    <Text Include="Chute.txt">
+      <Filter>Resource Files</Filter>
+    </Text>
   </ItemGroup>
   <ItemGroup>
     <Image Include="grassNorm.bmp">

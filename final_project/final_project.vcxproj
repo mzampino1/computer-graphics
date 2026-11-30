@@ -49,6 +49,7 @@
   <ItemGroup>
     <Text Include="Backstop.txt" />
     <Text Include="Box.txt" />
+    <Text Include="Chute.txt" />
     <Text Include="CurveL.txt" />
     <Text Include="CurveR.txt" />
     <Text Include="Drop.txt" />

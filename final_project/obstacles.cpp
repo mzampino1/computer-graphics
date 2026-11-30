@@ -47,7 +47,7 @@ Pendulum::Pendulum(PBDSolver& solver, const glm::mat4& site, float rodLength, fl
 	b.pos = b.prevPos = glm::vec3(site * glm::vec4(bobLocal, 1.0f));
 	b.velocity = glm::vec3(0.0f);
 	b.radius = 0.25f;
-	b.invMass = 0.005f;
+	b.invMass = 0.001f;
 	bob = solver.particles.size();
 	solver.particles.push_back(b);
 
@@ -72,7 +72,7 @@ Seesaw::Seesaw(PBDSolver& solver, const glm::mat4& site, int group) {
 
 	auto toWorld = [&](const glm::vec3& local) { return glm::vec3(site * glm::vec4(local, 1.0f)); };
 
-	// Point on the plank's top surface, tilted by 'angle' around the hinge axis
+	// Point on the plank's top surface when flat
 	// (x = along the track, u = across the plank from -width/2 to +width/2)
 	auto plankPoint = [&](float x, float u) {
 		return glm::vec3(x, hingeHeight + lift, u);
@@ -124,5 +124,85 @@ Seesaw::Seesaw(PBDSolver& solver, const glm::mat4& site, int group) {
 void Seesaw::draw(const PBDSolver& solver, std::vector<RenderObject>& scene, Mesh* boxMesh) const {
 	scene.push_back({ boxMesh, plankModel(
 		solver.particles[corner[0]].pos, solver.particles[corner[1]].pos,
-		solver.particles[corner[2]].pos, solver.particles[corner[3]].pos, 0.06f) });
+		solver.particles[corner[2]].pos, solver.particles[corner[3]].pos, 0.04f) });
+}
+
+PaddleWheel::PaddleWheel(PBDSolver& solver, const glm::mat4& site, int group) {
+	const glm::vec3 axle(1.1f, -0.8f, 0.0f);   // wheel center, in chute coordinates
+	const float rootRadius = 0.15f;            // paddles start a little out from the axle
+	const float tipRadius = 0.6f;
+	const float halfWidth = 0.45f;             // paddles stop just short of the chute walls
+
+	auto toWorld = [&](const glm::vec3& local) { return glm::vec3(site * glm::vec4(local, 1.0f)); };
+
+	Particle p;
+	p.velocity = glm::vec3(0.0f);
+	p.radius = 0.05f;
+	p.invMass = 10.0f;
+	p.group = group;
+
+	// Paddles evenly spaced around the axle, each with a root and tip particle on both sides
+	for (int i = 0; i < numPaddles; i++) {
+		float angle = i * 6.2832f / numPaddles;
+		glm::vec3 dir(std::cos(angle), std::sin(angle), 0.0f);
+		for (int s = 0; s < 2; s++) {
+			glm::vec3 side(0.0f, 0.0f, (s == 0) ? -halfWidth : halfWidth);
+
+			p.pos = p.prevPos = toWorld(axle + dir * rootRadius + side);
+			root[i][s] = solver.particles.size();
+			solver.particles.push_back(p);
+
+			p.pos = p.prevPos = toWorld(axle + dir * tipRadius + side);
+			tip[i][s] = solver.particles.size();
+			solver.particles.push_back(p);
+		}
+	}
+
+	// Axle: two pinned points, just past each side of the paddles
+	for (int s = 0; s < 2; s++) {
+		glm::vec3 side(0.0f, 0.0f, (s == 0) ? -halfWidth - 0.05f : halfWidth + 0.05f);
+		p.pos = p.prevPos = toWorld(axle + side);
+		p.radius = 0.02f;
+		p.invMass = 0.0f;
+		hinge[s] = solver.particles.size();
+		solver.particles.push_back(p);
+	}
+
+	for (int i = 0; i < numPaddles; i++) {
+		int next = (i + 1) % numPaddles;
+
+		// Rigid paddle (edges + diagonals)
+		solver.addDistanceConstraint(root[i][0], root[i][1]);
+		solver.addDistanceConstraint(tip[i][0], tip[i][1]);
+		solver.addDistanceConstraint(root[i][0], tip[i][0]);
+		solver.addDistanceConstraint(root[i][1], tip[i][1]);
+		solver.addDistanceConstraint(root[i][0], tip[i][1]);
+		solver.addDistanceConstraint(root[i][1], tip[i][0]);
+
+		// Neighbouring paddles stay the same angle apart
+		solver.addDistanceConstraint(tip[i][0], tip[next][0]);
+		solver.addDistanceConstraint(tip[i][1], tip[next][1]);
+
+		// Every particle tied to both axle points, so it can only spin around the axle
+		for (int s = 0; s < 2; s++) {
+			solver.addDistanceConstraint(root[i][s], hinge[0]);
+			solver.addDistanceConstraint(root[i][s], hinge[1]);
+			solver.addDistanceConstraint(tip[i][s], hinge[0]);
+			solver.addDistanceConstraint(tip[i][s], hinge[1]);
+		}
+
+		// Paddle surface for collisions
+		solver.dynamicTriangles.push_back({ root[i][0], tip[i][0], tip[i][1], group });
+		solver.dynamicTriangles.push_back({ root[i][0], tip[i][1], root[i][1], group });
+	}
+}
+
+void PaddleWheel::draw(const PBDSolver& solver, std::vector<RenderObject>& scene, Mesh* boxMesh, Mesh* rodMesh) const {
+	for (int i = 0; i < numPaddles; i++) {
+		scene.push_back({ boxMesh, plankModel(
+			solver.particles[root[i][0]].pos, solver.particles[root[i][1]].pos,
+			solver.particles[tip[i][0]].pos, solver.particles[tip[i][1]].pos, 0.04f) });
+	}
+	// Covers paddle roots
+	scene.push_back({ rodMesh, rodModel(solver.particles[hinge[0]].pos, solver.particles[hinge[1]].pos, 0.15f) });
 }

@@ -29,3 +29,16 @@ public:
 	size_t corner[4];
 	size_t hinge[2]; // particle indices
 };
+
+// Wheel turned by marbles landing on its paddles, axle across the track
+class PaddleWheel {
+public:
+	// site: start of the Chute piece
+	PaddleWheel(PBDSolver& solver, const glm::mat4& site, int group);
+	void draw(const PBDSolver& solver, std::vector<RenderObject>& scene, Mesh* boxMesh, Mesh* rodMesh) const;
+
+	static constexpr int numPaddles = 6;
+	size_t root[numPaddles][2]; // particle indices near the axle, one per side
+	size_t tip[numPaddles][2];  // particle indices at the paddle's outer edge
+	size_t hinge[2];
+};

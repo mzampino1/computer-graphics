@@ -121,6 +121,7 @@ int main(int argc, char** argv)
 		Mesh bobMesh("Sphere.txt", texturePaths2);
 		Mesh forkMesh("Fork.txt", texturePaths2);
 		Mesh boxMesh("Box.txt", texturePaths2);
+		Mesh chuteMesh("Chute.txt", texturePaths2);
 
 		glm::mat4 floorModel = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -2.0f, 0.0f));
 		std::vector<RenderObject> scene = {
@@ -139,6 +140,7 @@ int main(int argc, char** argv)
 		TrackPiece fork{ &forkMesh, "Fork.txt",
 			glm::translate(glm::mat4(1.0f), glm::vec3(2.6f, -0.9f, 0.0f)),   // end: lane floor at the far end (offset + slope)
 			glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -0.3f, 0.0f)) };  // offset: sit lower under the spout
+		TrackPiece chute{ &chuteMesh, "Chute.txt", glm::translate(glm::mat4(1.0f), glm::vec3(2.6f, -1.5f, 0.0f)) };
 		fork.width = 2.4f;
 		fork.wallHeight = 0.6f;
 
@@ -146,9 +148,9 @@ int main(int argc, char** argv)
 			funnel, fork, funnel,
 			drop, drop, straight, curveL,
 			drop, straight, curveL,
-			drop, straight, curveR,
+			chute, straight, curveR,
 			drop, curveR,
-			drop, straight, drop, straight
+			drop, straight, straight
 		};
 
 		PBDSolver solver;
@@ -198,7 +200,9 @@ int main(int argc, char** argv)
 		// Obstacles
 		// index = position of track piece in course
 		Pendulum pendulum(solver, pieceStarts[5], 2.0f, glm::radians(100.0f));
+		Pendulum pendulum2(solver, pieceStarts[8], 2.0f, glm::radians(-80.0f));
 		Seesaw seesaw(solver, pieceStarts[1] * fork.offset, 1);
+		PaddleWheel paddleWheel(solver, pieceStarts[10], 2);
 
 		std::vector<Particle> initialParticles = solver.particles; // snapshot for reset
 
@@ -294,7 +298,9 @@ int main(int argc, char** argv)
 				frameScene.push_back({ marbleMeshes[i % marbleMeshes.size()], model, 1.0f });
 			}
 			pendulum.draw(solver, frameScene, &rodMesh, &bobMesh);
+			pendulum2.draw(solver, frameScene, &rodMesh, &bobMesh);
 			seesaw.draw(solver, frameScene, &boxMesh);
+			paddleWheel.draw(solver, frameScene, &boxMesh, &rodMesh);
 
 			SDL_GetMouseState(&mouseX, &mouseY);
 			//std::cout << "mouse coords: " << mouseX << ' ' << mouseY << '\n';

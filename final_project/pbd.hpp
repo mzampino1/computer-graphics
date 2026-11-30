@@ -37,7 +37,7 @@ class PBDSolver {
 public:
 	std::vector<Particle> particles;
 	glm::vec3 gravity{ 0.0f, -9.8f, 0.0f };
-	int substeps = 10;
+	int substeps = 5;
 
 	// Ground plane (current frame)
 	glm::vec3 groundPoint{ 0.0f, -2.0f, 0.0f };
@@ -52,7 +52,7 @@ public:
 	float groundRestitution = 0.3f;   // marble, ground
 
 	float rollingResistance = 0.05f; // fraction of speed lost per second
-	float obstacleDamping = 1.0f; // how quickly moving obstacle parts settle
+	float obstacleDamping = 0.1f; // how quickly moving obstacle parts settle
 
 	std::vector<Triangle> triangles;
 
@@ -77,9 +77,14 @@ private:
 	// Collision recorded during a substep, used to add bounce afterward
 	struct Contact {
 		size_t particle1, particle2;
-		bool staticCollision; // true when particle1 hits ground or track
-		glm::vec3 normal;     // points from particle2 (or the ground) toward particle1
-		float vnBefore;       // speed along normal before collision solved (< 0 = approaching)
+		bool staticCollision; // true when particle1 hits ground, track or an obstacle surface
+		glm::vec3 normal;     // points from particle2 (or the surface) toward particle1
+		float vnBefore;       // speed along normal before collision solved, relative to the surface (< 0 = approaching)
+
+		// Only used when the surface is an obstacle (made of particles)
+		bool movingSurface = false;
+		size_t corners[3] = { 0, 0, 0 };   // the surface triangle's particles
+		glm::vec3 bary = glm::vec3(0.0f);  // where on the triangle it touched
 	};
 	std::vector<Contact> contacts;
 

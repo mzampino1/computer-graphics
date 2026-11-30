@@ -20,7 +20,7 @@ void PBDSolver::step(float dt) {
 			p.velocity += gravity * subDt;
 			p.pos += p.velocity * subDt;
 		}
-
+		
 		// Fix overlaps caused by prediction
 		contacts.clear();
 		solveDistanceConstraints();
@@ -57,6 +57,7 @@ void PBDSolver::solveParticleCollisions() {
 
 			float invMassSum = a.invMass + b.invMass;
 			if (invMassSum == 0.0f) continue; // both pinned
+			if (a.group != 0 && a.group == b.group) continue; // parts of the same obstacle
 
 			glm::vec3 delta = a.pos - b.pos;
 			float dist = glm::length(delta);
@@ -105,9 +106,34 @@ void PBDSolver::applyRestitution(float subDt) {
 		if (con.staticCollision) {
 			Particle& p = particles[con.particle1];
 			if (p.group != 0) continue;   // obstacle parts land without bouncing
-			float vnNow = glm::dot(p.velocity, con.normal);
-			float vnTarget = -groundRestitution * con.vnBefore;
-			p.velocity += con.normal * (vnTarget - vnNow);
+
+			if (con.movingSurface) {
+				Particle& c0 = particles[con.corners[0]];
+				Particle& c1 = particles[con.corners[1]];
+				Particle& c2 = particles[con.corners[2]];
+
+				// Surface's velocity at the contact point
+				glm::vec3 surfaceVel = con.bary.x * c0.velocity + con.bary.y * c1.velocity + con.bary.z * c2.velocity;
+				float vnNow = glm::dot(p.velocity - surfaceVel, con.normal);
+				float vnTarget = -groundRestitution * con.vnBefore;
+				float dv = vnTarget - vnNow;
+
+				// Equal and opposite: marble and surface share the change by inverse mass
+				float surfaceInvMass = con.bary.x * con.bary.x * c0.invMass
+					+ con.bary.y * con.bary.y * c1.invMass
+					+ con.bary.z * con.bary.z * c2.invMass;
+				float impulse = dv / (p.invMass + surfaceInvMass);
+				p.velocity += con.normal * impulse * p.invMass;
+				c0.velocity -= con.normal * impulse * con.bary.x * c0.invMass;
+				c1.velocity -= con.normal * impulse * con.bary.y * c1.invMass;
+				c2.velocity -= con.normal * impulse * con.bary.z * c2.invMass;
+			}
+			else {
+				// Track and ground don't move
+				float vnNow = glm::dot(p.velocity, con.normal);
+				float vnTarget = -groundRestitution * con.vnBefore;
+				p.velocity += con.normal * (vnTarget - vnNow);
+			}
 		}
 		else {
 			Particle& a = particles[con.particle1];
@@ -286,13 +312,19 @@ void PBDSolver::solveDynamicTriangleCollisions() {
 			float invMassSum = m.invMass + triInvMass;
 			if (invMassSum == 0.0f) continue;
 
-			// Record contact so the marble rolls on it (bounce only applied to the marble)
+			// Record contact for rolling and bounce, measured relative to the moving surface
+			glm::vec3 surfaceVel = bary.x * a.velocity + bary.y * b.velocity + bary.z * c.velocity;
 			Contact con;
 			con.particle1 = i;
 			con.particle2 = 0;
 			con.staticCollision = true;
 			con.normal = n;
-			con.vnBefore = glm::dot(m.velocity, n);
+			con.vnBefore = glm::dot(m.velocity - surfaceVel, n);
+			con.movingSurface = true;
+			con.corners[0] = tri.p1;
+			con.corners[1] = tri.p2;
+			con.corners[2] = tri.p3;
+			con.bary = bary;
 			contacts.push_back(con);
 
 			float lambda = (m.radius - dist) / invMassSum;
