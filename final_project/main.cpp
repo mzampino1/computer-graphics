@@ -267,7 +267,7 @@ int main(int argc, char** argv)
 			throw std::runtime_error("Shadow shader outputs don't match the sBuffer");
 		}
 
-		const float PHYSICS_DT = 1.0f / 120.0f;
+		const float PHYSICS_DT = 1.0f / 165.0f;
 		float accumulator = 0.0f;
 		Uint64 lastTime = SDL_GetTicksNS();
 
