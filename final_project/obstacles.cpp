@@ -130,7 +130,7 @@ void Seesaw::draw(const PBDSolver& solver, std::vector<RenderObject>& scene, Mes
 PaddleWheel::PaddleWheel(PBDSolver& solver, const glm::mat4& site, int group) {
 	const glm::vec3 axle(1.1f, -0.8f, 0.0f);   // wheel center, in chute coordinates
 	const float rootRadius = 0.15f;            // paddles start a little out from the axle
-	const float tipRadius = 0.6f;
+	const float tipRadius = 0.5f;
 	const float halfWidth = 0.45f;             // paddles stop just short of the chute walls
 
 	auto toWorld = [&](const glm::vec3& local) { return glm::vec3(site * glm::vec4(local, 1.0f)); };
