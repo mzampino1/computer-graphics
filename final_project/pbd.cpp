@@ -295,7 +295,7 @@ void PBDSolver::solveDynamicTriangleCollisions() {
 
 		for (size_t i = 0; i < particles.size(); i++) {
 			Particle& m = particles[i];
-			if (m.invMass == 0.0f || m.group == tri.group) continue; // pinned, or part of this obstacle
+			if (m.group == tri.group) continue; // part of this obstacle
 
 			glm::vec3 closest = closestPointOnTriangle(m.pos, a.pos, b.pos, c.pos);
 			glm::vec3 delta = m.pos - closest;

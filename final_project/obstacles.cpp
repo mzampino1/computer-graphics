@@ -106,6 +106,17 @@ Seesaw::Seesaw(PBDSolver& solver, const glm::mat4& site, int group) {
 		solver.particles.push_back(p);
 	}
 
+	// Stops on the axle under the plank so a heavy pile of marbles can't push plank down through its hinge
+	const float stopX[3] = { 0.3f, 0.5f, 0.7f };
+	for (int k = 0; k < 3; k++) {
+		p.pos = p.prevPos = toWorld(glm::vec3(stopX[k], hingeHeight, 0.0f));
+		p.radius = lift - 0.005f; // particle ends just short of the plank's surface
+		p.invMass = 0.0f;
+		p.group = 0; // not part of the plank so the plank can collide with it
+		stop[k] = solver.particles.size();
+		solver.particles.push_back(p);
+	}
+
 	// Rigid plank (edges + diagonals), attached to both hinge points
 	int plankPairs[6][2] = { {0,1}, {2,3}, {0,2}, {1,3}, {0,3}, {1,2} };
 	for (int k = 0; k < 6; k++) {

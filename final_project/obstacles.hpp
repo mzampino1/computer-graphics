@@ -28,6 +28,7 @@ public:
 	void draw(const PBDSolver& solver, std::vector<RenderObject>& scene, Mesh* boxMesh) const;
 	size_t corner[4];
 	size_t hinge[2]; // particle indices
+	size_t stop[3]; // pinned particles on the axle
 };
 
 // Wheel turned by marbles landing on its paddles, axle across the track
