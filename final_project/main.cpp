@@ -359,7 +359,7 @@ int main(int argc, char** argv)
 				}
 			}
 
-			// Add spheres to the scene for particles
+			// Add marbles to the scene
 			std::vector<RenderObject> frameScene = scene;
 			for (size_t i = 0; i < numMarbles; i++) {
 				const Particle& p = solver.particles[i];
@@ -378,8 +378,6 @@ int main(int argc, char** argv)
 			paddleWheel1.draw(solver, frameScene, &boxMesh, &rodMesh);
 			paddleWheel2.draw(solver, frameScene, &boxMesh, &rodMesh);
 
-			SDL_GetMouseState(&mouseX, &mouseY);
-			//std::cout << "mouse coords: " << mouseX << ' ' << mouseY << '\n';
 			while (SDL_PollEvent(&e))
 			{
 				switch (e.type)
