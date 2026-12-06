@@ -37,7 +37,7 @@ class PBDSolver {
 public:
 	std::vector<Particle> particles;
 	glm::vec3 gravity{ 0.0f, -9.8f, 0.0f };
-	int substeps = 5;
+	int substeps = 3;
 
 	// Ground plane (current frame)
 	glm::vec3 groundPoint{ 0.0f, -2.0f, 0.0f };
