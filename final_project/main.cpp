@@ -125,7 +125,7 @@ int main(int argc, char** argv)
 
 		glm::mat4 floorModel = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -2.0f, 0.0f));
 		std::vector<RenderObject> scene = {
-			{ &floor, glm::scale(floorModel, glm::vec3(60.0f, 1.0f, 60.0f)) }
+			{ &floor, glm::scale(floorModel, glm::vec3(1000.0f, 1.0f, 1000.0f)) }
 		};
 
 		TrackPiece straight{ &straightMesh, "Straight.txt", glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, 0.0f, 0.0f)) };
@@ -183,7 +183,7 @@ int main(int argc, char** argv)
 		std::mt19937 rng(std::random_device{}());
 		std::uniform_real_distribution<float> randomNudge(-0.1f, 0.1f);
 		// Marble spawn loop
-		const size_t numMarbles = 24;
+		const size_t numMarbles = 100;
 		const size_t perRing = 12;
 		const float ringRadius = 1.1f;
 		for (int i = 0; i < numMarbles; i++) {
@@ -229,7 +229,7 @@ int main(int argc, char** argv)
 			glm::radians(45.0f),
 			static_cast<float>(RESX) / static_cast<float>(RESY),
 			0.1f,
-			200.0f
+			2000.0f
 		);
 
 		// Construct light matrices based on skybox's sun

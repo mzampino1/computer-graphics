@@ -32,7 +32,14 @@ void main()
 	if (texture(position, uvCoords).w == 0.0) {
 		vec4 farPoint = invViewProj * vec4(uvCoords * 2.0 - 1.0, 1.0, 1.0);
 		vec3 viewDir = normalize(farPoint.xyz / farPoint.w - cameraPos);
-		fragColor = vec4(texture(skybox, viewDir).rgb, 1.0);
+
+		// blurred sky color at the horizon
+		vec3 haze = textureLod(skybox, normalize(vec3(viewDir.x, 0.03, viewDir.z)), 7.0).rgb;
+		vec3 sky = texture(skybox, viewDir).rgb;
+
+		// fade from haze into the sky
+		float t = smoothstep(0.0, 0.1, viewDir.y);
+		fragColor = vec4(mix(haze, sky, t), 1.0);
 		return;
 	}
 
@@ -73,6 +80,12 @@ void main()
 		float spec = pow(max(dot(R, normalize(-lightDir)), 0.0), 48.0) * shadow * 1.5;
 		litColor = mix(litColor, texture(skybox, R).rgb, fresnel * reflectivity) + spec * reflectivity;
 	}
+
+	// Fade distant ground into the sky's horizon so floor appears infinite
+	vec3 toPoint = normalize(worldPos - cameraPos);
+	vec3 horizon = textureLod(skybox, normalize(vec3(toPoint.x, 0.03, toPoint.z)), 7.0).rgb;
+	float fog = smoothstep(300.0, 900.0, length(worldPos - cameraPos));
+	litColor = mix(litColor, horizon, fog);
 
 	fragColor = vec4(litColor, 1.0);
 }
