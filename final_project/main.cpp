@@ -278,7 +278,7 @@ int main(int argc, char** argv)
 		SDL_Event e;
 		float mouseX = 0.0f, mouseY = 0.0f;
 		bool quit = false;
-		bool unpaused = true;
+		bool unpaused = false;
 		while (!quit)
 		{
 			// PBD update
