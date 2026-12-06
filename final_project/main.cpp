@@ -159,35 +159,63 @@ int main(int argc, char** argv)
 		fork.width = 2.4f;
 		fork.wallHeight = 0.6f;
 
-		std::vector<TrackPiece> course = {
-			funnel, fork, funnel,
-			drop, drop, straight, curveL,
-			drop, straight, curveL,
-			chute, straight, curveR,
-			drop, curveR,
-			drop, straight, straight
+		// Before the branch
+		std::vector<TrackPiece> course1 = {
+			funnel, drop, straight, curveL, drop, curveL, drop, straight, curveR,
+			drop, curveR, drop, curveR, drop, curveR, drop, curveR, drop, curveR,
+			straight, funnel, fork
+		};
+		std::vector<TrackPiece> branchA = { straight, drop, straight, straight };
+		std::vector<TrackPiece> branchB = { curveR, curveL, drop, curveL, curveR };
+		// After the merge
+		std::vector<TrackPiece> course2 = {
+			funnel, drop, straight, curveL,
+			chute, drop, curveL, drop, curveR, drop, straight, curveR, drop,
+			curveR, drop, straight, curveR, straight,
+			chute, drop, curveL, drop, straight,
+			curveL, drop, straight, curveL, drop, straight,
+			curveL, drop, straight, curveL, drop,
+			straight, straight, straight, straight
 		};
 
 		PBDSolver solver;
 
-		// Place pieces end to end, each starting where the previous one ended
-		std::vector<glm::mat4> pieceStarts;
-		glm::mat4 cursor = glm::translate(glm::mat4(1.0f), glm::vec3(-10.6f, 9.4f, 5.0f));
-		for (size_t i = 0; i < course.size(); i++) {
-			pieceStarts.push_back(cursor);
-			glm::mat4 model = cursor * course[i].offset;
-			scene.push_back({ course[i].mesh, model });
-			solver.addTriangleMesh(course[i].file, model);
-			cursor = cursor * course[i].end;
+		// Place a list of pieces end to end starting at 'cursor'; records each piece's start, returns where it ends
+		auto placePieces = [&](const std::vector<TrackPiece>& pieces, glm::mat4 cursor, std::vector<glm::mat4>& starts) {
+			for (size_t i = 0; i < pieces.size(); i++) {
+				starts.push_back(cursor);
+				glm::mat4 model = cursor * pieces[i].offset;
+				scene.push_back({ pieces[i].mesh, model });
+				solver.addTriangleMesh(pieces[i].file, model);
+				cursor = cursor * pieces[i].end;
 
-			// Close the open start of the piece after a funnel
-			if (course[i].mesh == &funnelMesh && i + 1 < course.size()) {
-				glm::mat4 backstopModel = cursor * course[i + 1].offset *
-					glm::scale(glm::mat4(1.0f), glm::vec3(1.0f, course[i + 1].wallHeight / 0.3f, course[i + 1].width / 1.2f));
-				scene.push_back({ &backstopMesh, backstopModel });
-				solver.addTriangleMesh("Backstop.txt", backstopModel);
+				// Close the open start of the piece after a funnel
+				if (pieces[i].mesh == &funnelMesh && i + 1 < pieces.size()) {
+					glm::mat4 backstopModel = cursor * pieces[i + 1].offset *
+						glm::scale(glm::mat4(1.0f), glm::vec3(1.0f, pieces[i + 1].wallHeight / 0.3f, pieces[i + 1].width / 1.2f));
+					scene.push_back({ &backstopMesh, backstopModel });
+					solver.addTriangleMesh("Backstop.txt", backstopModel);
+				}
 			}
-		}
+			return cursor;
+		};
+
+		const glm::vec3 courseStart(-10.6f, 25.15f, 5.0f);
+		std::vector<glm::mat4> starts1, startsA, startsB, starts2;
+		placePieces(course1, glm::translate(glm::mat4(1.0f), courseStart), starts1);
+
+		glm::mat4 forkStart = starts1.back();
+		glm::mat4 endA = placePieces(branchA, forkStart * glm::translate(glm::mat4(1.0f), glm::vec3(2.6f, -0.9f, -0.6f)), startsA);
+		glm::mat4 endB = placePieces(branchB, forkStart * glm::translate(glm::mat4(1.0f), glm::vec3(2.6f, -0.9f, 0.6f)), startsB);
+
+		glm::mat4 mergeStart = endA;
+		mergeStart[3] = 0.5f * (endA[3] + endB[3]);
+
+		glm::mat4 courseEnd = placePieces(course2, mergeStart, starts2);
+
+		// Wall at the end
+		scene.push_back({ &backstopMesh, courseEnd });
+		solver.addTriangleMesh("Backstop.txt", courseEnd);
 
 		// Set up PBD
 		Particle marble;
@@ -198,26 +226,29 @@ int main(int argc, char** argv)
 		std::mt19937 rng(std::random_device{}());
 		std::uniform_real_distribution<float> randomNudge(-0.1f, 0.1f);
 		// Marble spawn loop
-		const size_t numMarbles = 100;
+		const size_t numMarbles = 48;
 		const size_t perRing = 12;
 		const float ringRadius = 1.1f;
 		for (int i = 0; i < numMarbles; i++) {
 			size_t layer = i / perRing;
 			size_t slot = i % perRing;
 			float angle = (slot + 0.5f * (layer % 2)) * 6.2832f / perRing;
-			marble.pos = marble.prevPos = glm::vec3(-9.2f + ringRadius * std::cos(angle),
-				9.75f + layer * 0.5f,
-				5.0f + ringRadius * std::sin(angle));
+			marble.pos = marble.prevPos = glm::vec3(courseStart.x + 1.4f + ringRadius * std::cos(angle),
+				courseStart.y + 0.35f + layer * 0.5f,
+				courseStart.z + ringRadius * std::sin(angle));
 			marble.velocity = glm::vec3(randomNudge(rng), 0.0f, randomNudge(rng));
 			solver.particles.push_back(marble);
 		}
 
-		// Obstacles
-		// index = position of track piece in course
-		Pendulum pendulum(solver, pieceStarts[5], 2.0f, glm::radians(100.0f));
-		Pendulum pendulum2(solver, pieceStarts[8], 2.0f, glm::radians(-80.0f));
-		Seesaw seesaw(solver, pieceStarts[1] * fork.offset, 1);
-		PaddleWheel paddleWheel(solver, pieceStarts[10], 2);
+		// Obstacles: index = position of the track piece in its list
+		Pendulum pendulum1(solver, startsA[2], 2.0f, glm::radians(100.0f));
+		Pendulum pendulum2(solver, starts2[2], 2.0f, glm::radians(80.0f));
+		Pendulum pendulum3(solver, starts2[10], 2.0f, glm::radians(100.0f));
+		Pendulum pendulum4(solver, starts2[22], 2.0f, glm::radians(80.0f));
+		Pendulum pendulum5(solver, starts2[28], 2.0f, glm::radians(100.0f));
+		Seesaw seesaw(solver, starts1[21] * fork.offset, 1);
+		PaddleWheel paddleWheel1(solver, starts2[4], 2);
+		PaddleWheel paddleWheel2(solver, starts2[18], 3);
 
 		std::vector<Particle> initialParticles = solver.particles; // snapshot for reset
 
@@ -231,15 +262,15 @@ int main(int argc, char** argv)
 				 "skybox/ny.bmp", "skybox/pz.bmp", "skybox/nz.bmp" });
 		
 		// Set up camera
-		glm::vec3 cameraPos = glm::vec3(14.0f, 13.0f, 11.0f);
-		glm::vec3 startDir = glm::normalize(glm::vec3(-2.0f, 3.0f, -1.0f) - cameraPos);
+		glm::vec3 cameraPos = glm::vec3(22.6f, 26.7f, 23.8f);
+		glm::vec3 startDir = glm::normalize(glm::vec3(-0.3f, 13.3f, -6.8f) - cameraPos);
 		float yaw = std::atan2(startDir.z, startDir.x);
 		float pitch = std::asin(startDir.y);
 		const float moveSpeed = 6.0f; // meters per second
 		const float turnSpeed = 1.25f; // radians per second
 		bool following = false;
 		size_t followIndex = 0;
-		const float followDistance = 3.0f;
+		const float followDistance = 4.0f;
 
 		// Construct view and projection matrices
 		glm::mat4 view = glm::lookAt(cameraPos, cameraPos + startDir, glm::vec3(0.0f, 1.0f, 0.0f));
@@ -252,16 +283,16 @@ int main(int argc, char** argv)
 
 		// Construct light matrices based on skybox's sun
 		glm::vec3 lightDir = glm::vec3(0.44f, -0.4f, -0.8f);
-		glm::vec3 lightTarget = glm::vec3(-1.0f, 4.5f, -0.5f);
+		glm::vec3 lightTarget = glm::vec3(-0.3f, 13.3f, -6.8f);
 		glm::mat4 lightView = glm::lookAt(
-			lightTarget - 20.0f * lightDir,
+			lightTarget - 30.0f * lightDir,
 			lightTarget,
 			glm::vec3(0.0f, 1.0f, 0.0f)
 		);
 		glm::mat4 lightOrtho = glm::ortho(
-			-12.5f, 13.0f,     // left, right
-			-10.5f, 11.0f,    // bottom, top
-			6.5f, 66.0f      // near, far
+			-9.5f, 11.0f,    // left, right
+			-16.0f, 8.5f,    // bottom, top
+			9.0f, 87.0f      // near, far
 		);
 
 		// Set up uniform buffer objects (UBOs)
@@ -337,10 +368,15 @@ int main(int argc, char** argv)
 				model = glm::scale(model, glm::vec3(p.radius));
 				frameScene.push_back({ marbleShapes[currentShape][i % 4], model, 1.0f });
 			}
-			pendulum.draw(solver, frameScene, &rodMesh, &bobMesh);
+			// Draw obstacles
+			pendulum1.draw(solver, frameScene, &rodMesh, &bobMesh);
 			pendulum2.draw(solver, frameScene, &rodMesh, &bobMesh);
+			pendulum3.draw(solver, frameScene, &rodMesh, &bobMesh);
+			pendulum4.draw(solver, frameScene, &rodMesh, &bobMesh);
+			pendulum5.draw(solver, frameScene, &rodMesh, &bobMesh);
 			seesaw.draw(solver, frameScene, &boxMesh);
-			paddleWheel.draw(solver, frameScene, &boxMesh, &rodMesh);
+			paddleWheel1.draw(solver, frameScene, &boxMesh, &rodMesh);
+			paddleWheel2.draw(solver, frameScene, &boxMesh, &rodMesh);
 
 			SDL_GetMouseState(&mouseX, &mouseY);
 			//std::cout << "mouse coords: " << mouseX << ' ' << mouseY << '\n';
