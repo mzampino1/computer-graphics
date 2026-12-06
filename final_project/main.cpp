@@ -237,6 +237,9 @@ int main(int argc, char** argv)
 		float pitch = std::asin(startDir.y);
 		const float moveSpeed = 6.0f; // meters per second
 		const float turnSpeed = 1.25f; // radians per second
+		bool following = false;
+		size_t followIndex = 0;
+		const float followDistance = 3.0f;
 
 		// Construct view and projection matrices
 		glm::mat4 view = glm::lookAt(cameraPos, cameraPos + startDir, glm::vec3(0.0f, 1.0f, 0.0f));
@@ -364,6 +367,9 @@ int main(int argc, char** argv)
 					case SDLK_1: currentShape = 0; break; // spheres
 					case SDLK_2: currentShape = 1; break; // Suzannes
 					case SDLK_3: currentShape = 2; break; // bunnies
+					case SDLK_F: following = !following; break;
+					case SDLK_RIGHTBRACKET: followIndex = (followIndex + 1) % numMarbles; break;
+					case SDLK_LEFTBRACKET: followIndex = (followIndex + numMarbles - 1) % numMarbles; break;
 					}
 					break;
 				}
@@ -376,8 +382,10 @@ int main(int argc, char** argv)
 
 			if (keys[SDL_SCANCODE_LEFT])  yaw -= turnSpeed * dt;
 			if (keys[SDL_SCANCODE_RIGHT]) yaw += turnSpeed * dt;
-			if (keys[SDL_SCANCODE_UP])    pitch += turnSpeed * dt;
-			if (keys[SDL_SCANCODE_DOWN])  pitch -= turnSpeed * dt;
+			// if following a marble, invert pitch controls
+			float pitchDirection = following ? -1.0f : 1.0f;
+			if (keys[SDL_SCANCODE_UP])    pitch += pitchDirection * turnSpeed * dt;
+			if (keys[SDL_SCANCODE_DOWN])  pitch -= pitchDirection * turnSpeed * dt;
 			pitch = glm::clamp(pitch, -1.5f, 1.5f); // stop just short of straight up/down
 
 			glm::vec3 forward(std::cos(pitch) * std::cos(yaw), std::sin(pitch), std::cos(pitch) * std::sin(yaw));
@@ -392,7 +400,11 @@ int main(int argc, char** argv)
 			if (keys[SDL_SCANCODE_A]) move -= right;
 			if (keys[SDL_SCANCODE_E]) move.y += 1.0f;
 			if (keys[SDL_SCANCODE_Q]) move.y -= 1.0f;
-			if (glm::length(move) > 0.0f) {
+			if (following) {
+				// Orbit marble
+				cameraPos = solver.particles[followIndex].pos - forward * followDistance;
+			}
+			else if (glm::length(move) > 0.0f) {
 				cameraPos += glm::normalize(move) * step;
 			}
 
