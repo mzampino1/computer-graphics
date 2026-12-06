@@ -47,7 +47,7 @@ Pendulum::Pendulum(PBDSolver& solver, const glm::mat4& site, float rodLength, fl
 	b.pos = b.prevPos = glm::vec3(site * glm::vec4(bobLocal, 1.0f));
 	b.velocity = glm::vec3(0.0f);
 	b.radius = 0.25f;
-	b.invMass = 0.001f;
+	b.invMass = 0.0001f;
 	bob = solver.particles.size();
 	solver.particles.push_back(b);
 
