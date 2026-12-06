@@ -58,7 +58,7 @@ void main()
 	// Slope-scaled bias: grows as the sun hits the surface at a shallower angle
 	float facing = clamp(dot(norm, normalize(-lightDir)), 0.05, 1.0);
 	float slope = sqrt(1.0 - facing * facing) / facing;
-	float bias = clamp(0.0003 * slope, 0.0001, 0.002);
+	float bias = clamp(0.0003 * slope, 0.0001, 0.0008);
 
 	// PCF: test a 3x3 grid of neighboring shadow-map texels and average, for soft edges
 	vec2 texel = 1.0 / vec2(textureSize(shadowMap, 0));
@@ -79,8 +79,9 @@ void main()
 		shadow = 1.0;
 	}
 
-	// Ambient keeps shadowed areas from being black
-    vec3 ambient = 0.3 * albedo;
+	// Hemisphere ambient: up-facing surfaces are brighter than walls in shadow
+	float upness = norm.y * 0.5 + 0.5; // 1 = facing straight up, 0.5 = sideways, 0 = facing down
+	vec3 ambient = albedo * mix(0.15, 0.4, upness);
 
     vec3 litColor = ambient + shadow * diffuse;
 
