@@ -241,11 +241,11 @@ int main(int argc, char** argv)
 		}
 
 		// Obstacles: index = position of the track piece in its list
-		Pendulum pendulum1(solver, startsA[2], 2.0f, glm::radians(100.0f));
+		Pendulum pendulum1(solver, startsA[2], 2.0f, glm::radians(140.0f));
 		Pendulum pendulum2(solver, starts2[2], 2.0f, glm::radians(80.0f));
-		Pendulum pendulum3(solver, starts2[10], 2.0f, glm::radians(100.0f));
-		Pendulum pendulum4(solver, starts2[22], 2.0f, glm::radians(80.0f));
-		Pendulum pendulum5(solver, starts2[28], 2.0f, glm::radians(100.0f));
+		Pendulum pendulum3(solver, starts2[10], 2.0f, glm::radians(120.0f));
+		Pendulum pendulum4(solver, starts2[22], 2.0f, glm::radians(130.0f));
+		Pendulum pendulum5(solver, starts2[28], 2.0f, glm::radians(170.0f));
 		Seesaw seesaw(solver, starts1[21] * fork.offset, 1);
 		PaddleWheel paddleWheel1(solver, starts2[4], 2);
 		PaddleWheel paddleWheel2(solver, starts2[18], 3);
