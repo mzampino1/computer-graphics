@@ -52,6 +52,7 @@ public:
 	float groundRestitution = 0.3f;   // marble, ground
 
 	float rollingResistance = 0.05f; // fraction of speed lost per second
+	float marbleSpinFriction = 3.0f; // how quickly spin dies out when resting on other marbles
 	float obstacleDamping = 0.1f; // how quickly moving obstacle parts settle
 
 	std::vector<Triangle> triangles;

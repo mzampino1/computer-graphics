@@ -338,10 +338,16 @@ void PBDSolver::solveDynamicTriangleCollisions() {
 
 void PBDSolver::updateRotation(float subDt) {
 	// Average surface normal each marble is touching this substep (track or ground)
+	// and whether it's touching another marble
 	std::vector<glm::vec3> contactNormal(particles.size(), glm::vec3(0.0f));
+	std::vector<bool> touchingMarble(particles.size(), false);
 	for (size_t c = 0; c < contacts.size(); c++) {
 		if (contacts[c].staticCollision) {
 			contactNormal[contacts[c].particle1] += contacts[c].normal;
+		}
+		else {
+			touchingMarble[contacts[c].particle1] = true;
+			touchingMarble[contacts[c].particle2] = true;
 		}
 	}
 
@@ -359,6 +365,10 @@ void PBDSolver::updateRotation(float subDt) {
 			vAlongSurface *= 1.0f - rollingResistance * subDt;
 
 			p.angularVelocity = glm::cross(n, vAlongSurface) / p.radius;
+		}
+		// Friction between marbles touching each other
+		else if (touchingMarble[i]) {
+			p.angularVelocity *= 1.0f - marbleSpinFriction * subDt;
 		}
 
 		// Turn the orientation by this substep's spin
