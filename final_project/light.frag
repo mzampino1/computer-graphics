@@ -55,7 +55,10 @@ void main()
 	vec3 shadowUV_Depth = shadowSpace.xyz * 0.5 + 0.5;
 	float thisDepth = shadowUV_Depth.z;
 
-	const float bias = 0.001; // increase as needed
+	// Slope-scaled bias: grows as the sun hits the surface at a shallower angle
+	float facing = clamp(dot(norm, normalize(-lightDir)), 0.05, 1.0);
+	float slope = sqrt(1.0 - facing * facing) / facing;
+	float bias = clamp(0.0003 * slope, 0.0001, 0.002);
 
 	// PCF: test a 3x3 grid of neighboring shadow-map texels and average, for soft edges
 	vec2 texel = 1.0 / vec2(textureSize(shadowMap, 0));
