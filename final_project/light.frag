@@ -81,14 +81,24 @@ void main()
 
     vec3 litColor = ambient + shadow * diffuse;
 
-	// Glassy marbles: Fresnel-weighted sky reflection with a sun highlight
+	// Glassy marbles: Fresnel-weighted sky reflection with a Blinn-Phong sun highlight
 	float reflectivity = texture(gbuff_normal, uvCoords).w;
 	if (reflectivity > 0.0) {
 		vec3 V = normalize(worldPos - cameraPos);
 		vec3 R = reflect(V, norm);
 		float fresnel = 0.3 + 0.7 * pow(1.0 - clamp(dot(-V, norm), 0.0, 1.0), 3.0);
-		float spec = pow(max(dot(R, normalize(-lightDir)), 0.0), 48.0) * shadow * 1.5;
+		vec3 halfway = normalize(normalize(-lightDir) - V);
+		float spec = pow(max(dot(norm, halfway), 0.0), 192.0) * shadow * 1.5;
 		litColor = mix(litColor, texture(skybox, R).rgb, fresnel * reflectivity) + spec * reflectivity;
+	}
+	else {
+		// Blinn-Phong, sun highlight on the course
+		float specStrength = texture(color, uvCoords).a;
+		vec3 toLight = normalize(-lightDir);
+		vec3 toCamera = normalize(cameraPos - worldPos);
+		vec3 halfway = normalize(toLight + toCamera);
+		float specular = pow(max(dot(norm, halfway), 0.0), 32.0) * shadow * 0.3;
+		litColor += specular * specStrength;
 	}
 
 	// Fade distant ground into the sky's horizon so floor appears infinite
