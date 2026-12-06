@@ -275,17 +275,21 @@ int main(int argc, char** argv)
 		SDL_Event e;
 		float mouseX = 0.0f, mouseY = 0.0f;
 		bool quit = false;
+		bool unpaused = true;
 		while (!quit)
 		{
 			// PBD update
 			Uint64 now = SDL_GetTicksNS();
 			float frameTime = (now - lastTime) / 1e9f;
 			lastTime = now;
-			accumulator += std::min(frameTime, 0.25f);
 
-			while (accumulator >= PHYSICS_DT) {
-				solver.step(PHYSICS_DT);
-				accumulator -= PHYSICS_DT;
+			if (unpaused) {
+				accumulator += std::min(frameTime, 0.25f);
+
+				while (accumulator >= PHYSICS_DT) {
+					solver.step(PHYSICS_DT);
+					accumulator -= PHYSICS_DT;
+				}
 			}
 
 			// Add spheres to the scene for particles
@@ -336,7 +340,7 @@ int main(int argc, char** argv)
 					}
 					case SDLK_T:
 					{
-
+						unpaused = !unpaused;
 						break;
 					}
 

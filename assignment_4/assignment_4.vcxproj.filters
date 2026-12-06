@@ -45,11 +45,6 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <Text Include="Suzanne.txt">
-      <Filter>Resource Files</Filter>
-    </Text>
-  </ItemGroup>
-  <ItemGroup>
     <Image Include="grassNorm.bmp">
       <Filter>Resource Files</Filter>
     </Image>

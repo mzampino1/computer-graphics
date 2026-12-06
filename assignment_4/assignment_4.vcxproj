@@ -33,9 +33,6 @@
     <ClInclude Include="shader.hpp" />
   </ItemGroup>
   <ItemGroup>
-    <Text Include="Suzanne.txt" />
-  </ItemGroup>
-  <ItemGroup>
     <Image Include="grassDiffuse.bmp" />
     <Image Include="grassNorm.bmp" />
   </ItemGroup>
