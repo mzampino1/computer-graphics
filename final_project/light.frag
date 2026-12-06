@@ -53,12 +53,22 @@ void main()
 	vec4 shadowSpace = lightOrtho * lightView * vec4(worldPos, 1.0);
 
 	vec3 shadowUV_Depth = shadowSpace.xyz * 0.5 + 0.5;
-	float shadowMapDepth = texture(shadowMap, shadowUV_Depth.xy).r;
 	float thisDepth = shadowUV_Depth.z;
 
 	const float bias = 0.001; // increase as needed
-	float shadow = (thisDepth - bias > shadowMapDepth) ? 0.0 : 1.0;
-	shadow = (thisDepth > 1.0) ? 1.0 : shadow;
+
+	// PCF: test a 3x3 grid of neighboring shadow-map texels and average, for soft edges
+	vec2 texel = 1.0 / vec2(textureSize(shadowMap, 0));
+	float shadow = 0.0;
+	for (int x = -1; x <= 1; x++) {
+		for (int y = -1; y <= 1; y++) {
+			float shadowMapDepth = texture(shadowMap, shadowUV_Depth.xy + vec2(x, y) * texel).r;
+			shadow += (thisDepth - bias > shadowMapDepth) ? 0.0 : 1.0;
+		}
+	}
+	shadow /= 9.0;
+
+	shadow = (thisDepth > 1.0) ? 1.0 : shadow; // beyond the light's far plane counts as lit
 
 	// Prevent shadow map wrapping (outside the light's box counts as lit)
 	if (shadowUV_Depth.x < 0.0 || shadowUV_Depth.x > 1.0 ||
