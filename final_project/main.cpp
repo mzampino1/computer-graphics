@@ -104,11 +104,26 @@ int main(int argc, char** argv)
 		};
 
 		// Load meshes, textures, and shaders
-		Mesh marbleRed("Sphere.txt", { "marbleRed.bmp", "marbleNorm.bmp" });
-		Mesh marbleBlue("Sphere.txt", { "marbleBlue.bmp", "marbleNorm.bmp" });
-		Mesh marbleGreen("Sphere.txt", { "marbleGreen.bmp", "marbleNorm.bmp" });
-		Mesh marbleYellow("Sphere.txt", { "marbleYellow.bmp", "marbleNorm.bmp" });
-		std::vector<Mesh*> marbleMeshes = { &marbleRed, &marbleBlue, &marbleGreen, &marbleYellow };
+		Mesh sphereRed("Sphere.txt", { "marbleRed.bmp", "marbleNorm.bmp" });
+		Mesh sphereBlue("Sphere.txt", { "marbleBlue.bmp", "marbleNorm.bmp" });
+		Mesh sphereGreen("Sphere.txt", { "marbleGreen.bmp", "marbleNorm.bmp" });
+		Mesh sphereYellow("Sphere.txt", { "marbleYellow.bmp", "marbleNorm.bmp" });
+		Mesh suzanneRed("Suzanne.txt", { "marbleRed.bmp", "marbleNorm.bmp" });
+		Mesh suzanneBlue("Suzanne.txt", { "marbleBlue.bmp", "marbleNorm.bmp" });
+		Mesh suzanneGreen("Suzanne.txt", { "marbleGreen.bmp", "marbleNorm.bmp" });
+		Mesh suzanneYellow("Suzanne.txt", { "marbleYellow.bmp", "marbleNorm.bmp" });
+		Mesh bunnyRed("stanfordBunny.txt", { "marbleRed.bmp", "marbleNorm.bmp" });
+		Mesh bunnyBlue("stanfordBunny.txt", { "marbleBlue.bmp", "marbleNorm.bmp" });
+		Mesh bunnyGreen("stanfordBunny.txt", { "marbleGreen.bmp", "marbleNorm.bmp" });
+		Mesh bunnyYellow("stanfordBunny.txt", { "marbleYellow.bmp", "marbleNorm.bmp" });
+
+		// Marble shapes (number keys switch between them)
+		std::vector<std::vector<Mesh*>> marbleShapes = {
+			{ &sphereRed, &sphereBlue, &sphereGreen, &sphereYellow },
+			{ &suzanneRed, &suzanneBlue, &suzanneGreen, &suzanneYellow },
+			{ &bunnyRed, &bunnyBlue, &bunnyGreen, &bunnyYellow }
+		};
+		size_t currentShape = 0;
 
 		Mesh floor("Floor.txt", texturePaths1);
 		Mesh straightMesh("Straight.txt", texturePaths2);
@@ -302,7 +317,7 @@ int main(int argc, char** argv)
 				glm::mat4 model = glm::translate(glm::mat4(1.0f), p.pos);
 				model = model * glm::mat4_cast(p.orientation);
 				model = glm::scale(model, glm::vec3(p.radius));
-				frameScene.push_back({ marbleMeshes[i % marbleMeshes.size()], model, 1.0f });
+				frameScene.push_back({ marbleShapes[currentShape][i % 4], model, 1.0f });
 			}
 			pendulum.draw(solver, frameScene, &rodMesh, &bobMesh);
 			pendulum2.draw(solver, frameScene, &rodMesh, &bobMesh);
@@ -346,7 +361,9 @@ int main(int argc, char** argv)
 						unpaused = !unpaused;
 						break;
 					}
-
+					case SDLK_1: currentShape = 0; break; // spheres
+					case SDLK_2: currentShape = 1; break; // Suzannes
+					case SDLK_3: currentShape = 2; break; // bunnies
 					}
 					break;
 				}

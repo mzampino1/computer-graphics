@@ -59,7 +59,9 @@
     <Text Include="Rod.txt" />
     <Text Include="Screen.txt" />
     <Text Include="Sphere.txt" />
+    <Text Include="stanfordBunny.txt" />
     <Text Include="Straight.txt" />
+    <Text Include="Suzanne.txt" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="grassDiffuse.bmp" />

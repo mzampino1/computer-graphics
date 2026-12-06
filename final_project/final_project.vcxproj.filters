@@ -126,6 +126,12 @@
     <Text Include="Chute.txt">
       <Filter>Resource Files</Filter>
     </Text>
+    <Text Include="stanfordBunny.txt">
+      <Filter>Resource Files</Filter>
+    </Text>
+    <Text Include="Suzanne.txt">
+      <Filter>Resource Files</Filter>
+    </Text>
   </ItemGroup>
   <ItemGroup>
     <Image Include="grassNorm.bmp">
