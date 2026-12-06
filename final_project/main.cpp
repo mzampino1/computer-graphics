@@ -297,6 +297,21 @@ int main(int argc, char** argv)
 		float mouseX = 0.0f, mouseY = 0.0f;
 		bool quit = false;
 		bool unpaused = false;
+
+		// Controls guide
+		std::cout << "\n=== Marble Race Controls ===\n"
+			<< "  T          start / pause the race\n"
+			<< "  Space      reset the race\n"
+			<< "  1 / 2 / 3  marble shape: spheres / Suzannes / bunnies\n"
+			<< "\n"
+			<< "  Camera\n"
+			<< "  W A S D    move\n"
+			<< "  Q / E      down / up\n"
+			<< "  Arrows     look around\n"
+			<< "  F          toggle following a marble\n"
+			<< "  [ / ]      previous / next marble to follow\n"
+			<< "============================\n" << std::endl;
+
 		while (!quit)
 		{
 			// PBD update
