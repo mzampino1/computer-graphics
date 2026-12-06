@@ -140,7 +140,7 @@ int main(int argc, char** argv)
 
 		glm::mat4 floorModel = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -2.0f, 0.0f));
 		std::vector<RenderObject> scene = {
-			{ &floor, glm::scale(floorModel, glm::vec3(480.0f, 1.0f, 480.0f)), 0.0f, 0.0f }
+			{ &floor, glm::scale(floorModel, glm::vec3(1000.0f, 1.0f, 1000.0f)), 0.0f, 0.0f }
 		};
 
 		TrackPiece straight{ &straightMesh, "Straight.txt", glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, 0.0f, 0.0f)) };
