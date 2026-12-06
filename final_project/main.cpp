@@ -214,14 +214,17 @@ int main(int argc, char** argv)
 		Shader lighting("light.vert", "light.frag", texture_names);
 		Cubemap skybox({ "skybox/px.bmp", "skybox/nx.bmp", "skybox/py.bmp",
 				 "skybox/ny.bmp", "skybox/pz.bmp", "skybox/nz.bmp" });
+		
+		// Set up camera
 		glm::vec3 cameraPos = glm::vec3(14.0f, 13.0f, 11.0f);
+		glm::vec3 startDir = glm::normalize(glm::vec3(-2.0f, 3.0f, -1.0f) - cameraPos);
+		float yaw = std::atan2(startDir.z, startDir.x);
+		float pitch = std::asin(startDir.y);
+		const float moveSpeed = 6.0f; // meters per second
+		const float turnSpeed = 1.25f; // radians per second
 
 		// Construct view and projection matrices
-		glm::mat4 view = glm::lookAt(
-			cameraPos,   // Position
-			glm::vec3(-2.0f, 3.0f, -1.0f),    // Looking at this point
-			glm::vec3(0.0f, 1.0f, 0.0f)     // Up vector
-		);
+		glm::mat4 view = glm::lookAt(cameraPos, cameraPos + startDir, glm::vec3(0.0f, 1.0f, 0.0f));
 		glm::mat4 projection = glm::perspective(
 			glm::radians(45.0f),
 			static_cast<float>(RESX) / static_cast<float>(RESY),
@@ -349,6 +352,35 @@ int main(int argc, char** argv)
 				}
 				}
 			}
+
+			// Camera: WASD moves along the ground, Q/E down/up, arrow keys look around
+			const bool* keys = SDL_GetKeyboardState(nullptr);
+			float dt = std::min(frameTime, 0.1f);
+
+			if (keys[SDL_SCANCODE_LEFT])  yaw -= turnSpeed * dt;
+			if (keys[SDL_SCANCODE_RIGHT]) yaw += turnSpeed * dt;
+			if (keys[SDL_SCANCODE_UP])    pitch += turnSpeed * dt;
+			if (keys[SDL_SCANCODE_DOWN])  pitch -= turnSpeed * dt;
+			pitch = glm::clamp(pitch, -1.5f, 1.5f); // stop just short of straight up/down
+
+			glm::vec3 forward(std::cos(pitch) * std::cos(yaw), std::sin(pitch), std::cos(pitch) * std::sin(yaw));
+			glm::vec3 flatForward = glm::normalize(glm::vec3(forward.x, 0.0f, forward.z));
+			glm::vec3 right = glm::normalize(glm::cross(flatForward, glm::vec3(0.0f, 1.0f, 0.0f)));
+
+			float step = moveSpeed * dt;
+			glm::vec3 move(0.0f);
+			if (keys[SDL_SCANCODE_W]) move += flatForward;
+			if (keys[SDL_SCANCODE_S]) move -= flatForward;
+			if (keys[SDL_SCANCODE_D]) move += right;
+			if (keys[SDL_SCANCODE_A]) move -= right;
+			if (keys[SDL_SCANCODE_E]) move.y += 1.0f;
+			if (keys[SDL_SCANCODE_Q]) move.y -= 1.0f;
+			if (glm::length(move) > 0.0f) {
+				cameraPos += glm::normalize(move) * step;
+			}
+
+			view = glm::lookAt(cameraPos, cameraPos + forward, glm::vec3(0.0f, 1.0f, 0.0f));
+			matrices.updateData(view, 0);
 
 			// Geometry Pass
 			gBuffer.bind();
